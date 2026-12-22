@@ -37,3 +37,7 @@ The app has no internet permission. The log stays on the phone until you share i
 GitHub Actions builds a test APK for every pull request (pre-release `pr-N` on the Releases page, deleted when the pull request closes) and for every push to `main` (pre-release `latest`). Workflow artifacts aren't used, because they count toward the account's storage quota.
 
 Test builds are signed with `signing/test.keystore` (password `android`). The key is in the repository on purpose, so every new build installs over the previous one without losing the log. Because the key is public, anyone can sign an APK with it: install builds only from this repository's Releases page, and never use this key for a store release.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
