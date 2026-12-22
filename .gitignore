@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+/local.properties
+.idea/
+.DS_Store
+build/
+/captures
+.externalNativeBuild/
+.cxx/
+.kotlin/
+*.apk
+*.aab
+*.keystore
+*.jks
+# Test-only signing key, so CI test builds install over each other (see README).
+!/signing/test.keystore
