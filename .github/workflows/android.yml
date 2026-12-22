@@ -51,16 +51,16 @@ jobs:
         run: |
           if [ -n "$PR" ]; then
             tag="pr-$PR"
-            title="Тестова збірка PR #$PR (0.1.${{ github.run_number }}, ${HEAD_SHA::7})"
-            notes="Збірка з пул-реквесту #$PR. Зникне, коли PR закриють."
+            title="Test build for PR #$PR (0.1.${{ github.run_number }}, ${HEAD_SHA::7})"
+            notes="Built from pull request #$PR. Deleted when the pull request closes."
             target="${{ github.event.pull_request.head.ref }}"
           else
             tag="latest"
-            title="Тестова збірка 0.1.${{ github.run_number }} (${HEAD_SHA::7})"
-            notes="Збірка з main."
+            title="Test build 0.1.${{ github.run_number }} (${HEAD_SHA::7})"
+            notes="Built from main."
             target="$GITHUB_SHA"
           fi
-          notes="$notes Завантажте torch-logger.apk на телефоні й установіть. Нова збірка ставиться поверх старої, журнал зберігається."
+          notes="$notes Download torch-logger.apk on the phone and install it. A new build installs over the old one and keeps the log."
           gh release delete "$tag" --cleanup-tag --yes || true
           gh release create "$tag" torch-logger.apk --prerelease --target "$target" --title "$title" --notes "$notes"
 

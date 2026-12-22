@@ -10,7 +10,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
-import java.util.Locale
 
 object DeviceState {
     /** Battery, temperature and power state, as one short line. */
@@ -20,43 +19,45 @@ object DeviceState {
         if (battery != null) {
             val level = battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
             val scale = battery.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-            if (level >= 0) parts += "заряд ${level * 100 / scale}%"
+            if (level >= 0) parts += context.getString(R.string.battery_level, level * 100 / scale)
             val temp = battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)
-            if (temp != Int.MIN_VALUE) parts += String.format(Locale.ROOT, "%.1f °C", temp / 10.0)
+            if (temp != Int.MIN_VALUE) parts += context.getString(R.string.temperature, temp / 10.0)
             val mv = battery.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1)
-            if (mv > 0) parts += "$mv мВ"
-            parts += when (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
-                BatteryManager.BATTERY_PLUGGED_AC -> "заряджається (мережа)"
-                BatteryManager.BATTERY_PLUGGED_USB -> "заряджається (USB)"
-                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "заряджається (бездротово)"
-                0 -> "від батареї"
-                else -> "заряджається"
-            }
+            if (mv > 0) parts += context.getString(R.string.voltage, mv)
+            parts += context.getString(
+                when (battery.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)) {
+                    BatteryManager.BATTERY_PLUGGED_AC -> R.string.charging_ac
+                    BatteryManager.BATTERY_PLUGGED_USB -> R.string.charging_usb
+                    BatteryManager.BATTERY_PLUGGED_WIRELESS -> R.string.charging_wireless
+                    0 -> R.string.on_battery
+                    else -> R.string.charging
+                },
+            )
         }
         val pm = context.getSystemService(PowerManager::class.java)
         if (pm != null) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                parts += "нагрів: ${thermalName(pm.currentThermalStatus)}"
+                parts += context.getString(R.string.thermal_label, thermalName(context, pm.currentThermalStatus))
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val headroom = pm.getThermalHeadroom(0)
-                if (!headroom.isNaN()) parts += String.format(Locale.ROOT, "запас %.2f", headroom)
+                if (!headroom.isNaN()) parts += context.getString(R.string.headroom, headroom)
             }
-            if (pm.isPowerSaveMode) parts += "енергозбереження"
-            parts += if (pm.isInteractive) "екран увімк." else "екран вимк."
+            if (pm.isPowerSaveMode) parts += context.getString(R.string.power_save)
+            parts += context.getString(if (pm.isInteractive) R.string.screen_on else R.string.screen_off)
         }
         return parts.joinToString(" · ")
     }
 
-    fun thermalName(status: Int): String = when (status) {
-        0 -> "немає"
-        1 -> "легкий"
-        2 -> "помірний"
-        3 -> "сильний"
-        4 -> "критичний"
-        5 -> "аварійний"
-        6 -> "вимкнення"
-        else -> "невідомо ($status)"
+    fun thermalName(context: Context, status: Int): String = when (status) {
+        0 -> context.getString(R.string.thermal_none)
+        1 -> context.getString(R.string.thermal_light)
+        2 -> context.getString(R.string.thermal_moderate)
+        3 -> context.getString(R.string.thermal_severe)
+        4 -> context.getString(R.string.thermal_critical)
+        5 -> context.getString(R.string.thermal_emergency)
+        6 -> context.getString(R.string.thermal_shutdown)
+        else -> context.getString(R.string.thermal_unknown, status)
     }
 
     fun hasUsageAccess(context: Context): Boolean {

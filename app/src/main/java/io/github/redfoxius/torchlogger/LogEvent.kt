@@ -1,24 +1,26 @@
 package io.github.redfoxius.torchlogger
 
+import android.content.Context
+import androidx.annotation.StringRes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class EventType(val label: String) {
-    TORCH_ON("Ліхтарик увімкнено"),
-    TORCH_OFF("Ліхтарик вимкнено"),
-    TORCH_UNAVAILABLE("Ліхтарик недоступний"),
-    TORCH_STRENGTH("Яскравість ліхтарика"),
-    CAMERA_BUSY("Камеру відкрито"),
-    CAMERA_FREE("Камеру звільнено"),
-    MARK_NO_LIGHT("Позначка: НЕ СВІТИТЬ"),
-    MARK_LIGHT("Позначка: світить"),
-    APP_COMMAND("Команда з застосунку"),
-    APP_ERROR("Помилка команди"),
-    THERMAL("Нагрів"),
-    POWER_SAVE("Енергозбереження"),
-    SERVICE("Стеження"),
-    INFO("Інфо"),
+enum class EventType(@StringRes val label: Int) {
+    TORCH_ON(R.string.type_torch_on),
+    TORCH_OFF(R.string.type_torch_off),
+    TORCH_UNAVAILABLE(R.string.type_torch_unavailable),
+    TORCH_STRENGTH(R.string.type_torch_strength),
+    CAMERA_BUSY(R.string.type_camera_busy),
+    CAMERA_FREE(R.string.type_camera_free),
+    MARK_NO_LIGHT(R.string.type_mark_no_light),
+    MARK_LIGHT(R.string.type_mark_light),
+    APP_COMMAND(R.string.type_app_command),
+    APP_ERROR(R.string.type_app_error),
+    THERMAL(R.string.type_thermal),
+    POWER_SAVE(R.string.type_power_save),
+    SERVICE(R.string.type_service),
+    INFO(R.string.type_info),
 }
 
 /** One line of the log. [durationMs] is set on [EventType.TORCH_OFF]: how long the torch was on. */
@@ -43,9 +45,9 @@ data class LogEvent(
     ).joinToString("\t")
 
     /** Human-readable line for the exported file. */
-    fun toText(): String = buildString {
-        append(formatTime(time, full = true)).append("  ").append(type.label)
-        if (cameraId != null) append(" [камера ").append(cameraId).append(']')
+    fun toText(context: Context): String = buildString {
+        append(formatTime(time, full = true)).append("  ").append(context.getString(type.label))
+        if (cameraId != null) append(" [").append(context.getString(R.string.camera_label, cameraId)).append(']')
         if (details.isNotEmpty()) append(" — ").append(details)
         if (device.isNotEmpty()) append("  {").append(device).append('}')
     }
@@ -75,7 +77,7 @@ data class LogEvent(
             return SimpleDateFormat(pattern, Locale.ROOT).format(Date(time))
         }
 
-        fun formatSeconds(ms: Long): String = String.format(Locale.ROOT, "%.1f с", ms / 1000.0)
+        fun formatSeconds(context: Context, ms: Long): String = context.getString(R.string.seconds, ms / 1000.0)
     }
 }
 
