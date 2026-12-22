@@ -10,8 +10,8 @@ class BootReceiver : BroadcastReceiver() {
         val action = intent.action
         if (action != Intent.ACTION_BOOT_COMPLETED && action != Intent.ACTION_MY_PACKAGE_REPLACED) return
         if (!MonitorService.isWanted(context)) return
-        if (action == Intent.ACTION_BOOT_COMPLETED) context.logEvent(EventType.INFO, details = "телефон увімкнено")
+        if (action == Intent.ACTION_BOOT_COMPLETED) context.logEvent(EventType.INFO, details = context.getString(R.string.phone_booted))
         runCatching { MonitorService.start(context) }
-            .onFailure { context.logEvent(EventType.SERVICE, details = "не вдалося запустити: ${it.message}") }
+            .onFailure { context.logEvent(EventType.SERVICE, details = context.getString(R.string.start_failed, it.message.orEmpty())) }
     }
 }

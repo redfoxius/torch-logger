@@ -54,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,14 +125,20 @@ private fun MainScreen() {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Text("Журнал ліхтарика", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
                 Spacer(Modifier.height(4.dp))
                 val torchText = when {
-                    !running -> "Стеження вимкнене"
-                    torch.isEmpty() -> "Стеження працює, система ще не повідомляла про ліхтарик"
-                    else -> "Стеження працює. Система каже: " + torch.entries.joinToString(", ") { (id, s) ->
-                        "камера $id — " + if (s.enabled) "увімкнено" else "вимкнено"
-                    }
+                    !running -> stringResource(R.string.status_off)
+                    torch.isEmpty() -> stringResource(R.string.status_no_data)
+                    else -> stringResource(
+                        R.string.status_on,
+                        torch.entries.joinToString(", ") { (id, s) ->
+                            context.getString(
+                                R.string.status_camera, id,
+                                context.getString(if (s.enabled) R.string.state_on else R.string.state_off),
+                            )
+                        },
+                    )
                 }
                 Text(torchText, style = MaterialTheme.typography.bodyMedium)
             }
@@ -139,11 +146,11 @@ private fun MainScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     if (running) {
                         OutlinedButton(onClick = { MonitorService.stop(context) }, modifier = Modifier.weight(1f)) {
-                            Text("Зупинити стеження")
+                            Text(stringResource(R.string.stop_monitoring))
                         }
                     } else {
                         Button(onClick = { MonitorService.start(context) }, modifier = Modifier.weight(1f)) {
-                            Text("Почати стеження")
+                            Text(stringResource(R.string.start_monitoring))
                         }
                     }
                 }
@@ -154,20 +161,20 @@ private fun MainScreen() {
                         onClick = { MonitorService.mark(context, noLight = true) },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
                         modifier = Modifier.weight(1f),
-                    ) { Text("Зараз НЕ світить") }
+                    ) { Text(stringResource(R.string.mark_no_light_button)) }
                     OutlinedButton(
                         onClick = { MonitorService.mark(context, noLight = false) },
                         modifier = Modifier.weight(1f),
-                    ) { Text("Зараз світить") }
+                    ) { Text(stringResource(R.string.mark_light_button)) }
                 }
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { setTorch(context, true) }, modifier = Modifier.weight(1f)) {
-                        Text("Увімкнути ліхтарик")
+                        Text(stringResource(R.string.torch_on_button))
                     }
                     OutlinedButton(onClick = { setTorch(context, false) }, modifier = Modifier.weight(1f)) {
-                        Text("Вимкнути")
+                        Text(stringResource(R.string.torch_off_button))
                     }
                 }
             }
@@ -175,24 +182,24 @@ private fun MainScreen() {
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("Налаштування", fontWeight = FontWeight.Bold)
+                            Text(stringResource(R.string.settings_title), fontWeight = FontWeight.Bold)
                             if (!notificationsOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                Text("Дозвольте сповіщення, щоб кнопки позначок були в шторці.")
+                                Text(stringResource(R.string.notif_hint))
                                 TextButton(onClick = {
                                     notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                }) { Text("Дозволити сповіщення") }
+                                }) { Text(stringResource(R.string.notif_allow)) }
                             }
                             if (!batteryOk) {
-                                Text("Дозвольте працювати у фоні без обмежень, інакше система може зупиняти стеження.")
+                                Text(stringResource(R.string.battery_hint))
                                 TextButton(onClick = { requestIgnoreBattery(context) }) {
-                                    Text("Не обмежувати батарею")
+                                    Text(stringResource(R.string.battery_allow))
                                 }
                             }
                             if (!usageOk) {
-                                Text("Необов'язково: доступ до статистики використання покаже, який застосунок був на екрані, коли камеру відкрили.")
+                                Text(stringResource(R.string.usage_hint))
                                 TextButton(onClick = {
                                     context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                                }) { Text("Відкрити доступ до використання") }
+                                }) { Text(stringResource(R.string.usage_allow)) }
                             }
                         }
                     }
@@ -206,13 +213,19 @@ private fun MainScreen() {
                     FilterChip(
                         selected = onlyImportant,
                         onClick = { onlyImportant = !onlyImportant },
-                        label = { Text("Тільки важливе") },
+                        label = { Text(stringResource(R.string.only_important)) },
                     )
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { shareLog(context, events) }) { Text("Поділитися") }
-                    TextButton(onClick = { confirmClear = true }) { Text("Очистити") }
+                    TextButton(onClick = { shareLog(context, events) }) { Text(stringResource(R.string.share)) }
+                    TextButton(onClick = { confirmClear = true }) { Text(stringResource(R.string.clear)) }
                 }
-                Text("Записів: ${events.size}", style = MaterialTheme.typography.bodySmall)
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.records, events.size), style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.weight(1f))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        TextButton(onClick = { openLanguageSettings(context) }) { Text(stringResource(R.string.language)) }
+                    }
+                }
             }
             items(shown) { event -> EventRow(event) }
         }
@@ -221,15 +234,15 @@ private fun MainScreen() {
     if (confirmClear) {
         AlertDialog(
             onDismissRequest = { confirmClear = false },
-            title = { Text("Очистити журнал?") },
-            text = { Text("Усі записи буде видалено.") },
+            title = { Text(stringResource(R.string.clear_title)) },
+            text = { Text(stringResource(R.string.clear_text)) },
             confirmButton = {
                 TextButton(onClick = {
                     EventLog.clear(context)
                     confirmClear = false
-                }) { Text("Очистити") }
+                }) { Text(stringResource(R.string.clear)) }
             },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Скасувати") } },
+            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -248,9 +261,9 @@ private fun EventRow(event: LogEvent) {
         Row {
             Text(LogEvent.formatTime(event.time, full = false), fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.weight(1f))
-            if (event.cameraId != null) Text("камера ${event.cameraId}", fontSize = 12.sp)
+            if (event.cameraId != null) Text(stringResource(R.string.camera_label, event.cameraId), fontSize = 12.sp)
         }
-        Text(event.type.label, color = color, fontWeight = FontWeight.Bold)
+        Text(stringResource(event.type.label), color = color, fontWeight = FontWeight.Bold)
         if (event.details.isNotEmpty()) Text(event.details, style = MaterialTheme.typography.bodyMedium)
         if (event.device.isNotEmpty()) {
             Text(event.device, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -281,24 +294,24 @@ private fun setTorch(context: Context, on: Boolean) {
         cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
     }.getOrNull()
     if (id == null) {
-        context.logEvent(EventType.APP_ERROR, details = "камеру зі спалахом не знайдено")
+        context.logEvent(EventType.APP_ERROR, details = context.getString(R.string.no_flash_camera))
         return
     }
-    context.logEvent(EventType.APP_COMMAND, id, if (on) "увімкнути ліхтарик" else "вимкнути ліхтарик")
+    context.logEvent(EventType.APP_COMMAND, id, context.getString(if (on) R.string.cmd_on else R.string.cmd_off))
     try {
         cm.setTorchMode(id, on)
     } catch (e: CameraAccessException) {
         val reason = when (e.reason) {
-            CameraAccessException.CAMERA_IN_USE -> "камера зайнята"
-            CameraAccessException.MAX_CAMERAS_IN_USE -> "відкрито забагато камер"
-            CameraAccessException.CAMERA_DISABLED -> "камеру вимкнено політикою"
-            CameraAccessException.CAMERA_DISCONNECTED -> "камера від'єднана"
-            CameraAccessException.CAMERA_ERROR -> "помилка камери"
-            else -> "код ${e.reason}"
+            CameraAccessException.CAMERA_IN_USE -> context.getString(R.string.err_in_use)
+            CameraAccessException.MAX_CAMERAS_IN_USE -> context.getString(R.string.err_max)
+            CameraAccessException.CAMERA_DISABLED -> context.getString(R.string.err_disabled)
+            CameraAccessException.CAMERA_DISCONNECTED -> context.getString(R.string.err_disconnected)
+            CameraAccessException.CAMERA_ERROR -> context.getString(R.string.err_camera)
+            else -> context.getString(R.string.err_code, e.reason)
         }
-        context.logEvent(EventType.APP_ERROR, id, "система відмовила: $reason")
+        context.logEvent(EventType.APP_ERROR, id, context.getString(R.string.refused, reason))
     } catch (e: Exception) {
-        context.logEvent(EventType.APP_ERROR, id, "система відмовила: ${e.javaClass.simpleName} ${e.message.orEmpty()}")
+        context.logEvent(EventType.APP_ERROR, id, context.getString(R.string.refused, "${e.javaClass.simpleName} ${e.message.orEmpty()}"))
     }
 }
 
@@ -312,18 +325,29 @@ private fun shareLog(context: Context, events: List<LogEvent>) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName
     }.getOrNull()
     val header = buildString {
-        appendLine("Журнал ліхтарика $version")
-        appendLine("Телефон: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        appendLine("Збірка системи: ${Build.DISPLAY}")
-        appendLine("Записів: ${events.size}")
+        appendLine(context.getString(R.string.export_title, version.orEmpty()))
+        appendLine(
+            context.getString(
+                R.string.export_phone, Build.MANUFACTURER, Build.MODEL, Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
+            ),
+        )
+        appendLine(context.getString(R.string.export_build, Build.DISPLAY))
+        appendLine(context.getString(R.string.records, events.size))
         appendLine()
     }
-    file.writeText(header + events.joinToString("\n") { it.toText() } + "\n")
+    file.writeText(header + events.joinToString("\n") { it.toText(context) } + "\n")
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND)
         .setType("text/plain")
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_SUBJECT, file.name)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, "Поділитися журналом"))
+    context.startActivity(Intent.createChooser(send, context.getString(R.string.share_title)))
+}
+
+/** Android 13+ lets each app have its own language; this opens that screen. */
+private fun openLanguageSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val intent = Intent(Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${context.packageName}"))
+    runCatching { context.startActivity(intent) }
 }

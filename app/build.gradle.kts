@@ -49,6 +49,11 @@ android {
     buildFeatures {
         compose = true
     }
+
+    androidResources {
+        // Lists English and Ukrainian in Android 13+ "App languages".
+        generateLocaleConfig = true
+    }
 }
 
 dependencies {

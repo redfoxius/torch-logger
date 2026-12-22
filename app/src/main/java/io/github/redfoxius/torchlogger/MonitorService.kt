@@ -67,13 +67,13 @@ class MonitorService : Service() {
         fun mark(context: Context, noLight: Boolean) {
             val now = System.currentTimeMillis()
             val details = if (!_running.value) {
-                "стан ліхтарика невідомий: стеження вимкнене"
+                context.getString(R.string.mark_unknown)
             } else if (_torch.value.isEmpty()) {
-                "система не повідомляла про ліхтарик"
+                context.getString(R.string.mark_no_reports)
             } else {
                 _torch.value.entries.joinToString("; ") { (id, s) ->
-                    val state = if (s.enabled) "увімкнено" else "вимкнено"
-                    "камера $id: система каже «$state» вже ${LogEvent.formatSeconds(now - s.since)}"
+                    val state = context.getString(if (s.enabled) R.string.state_on else R.string.state_off)
+                    context.getString(R.string.mark_state, id, state, LogEvent.formatSeconds(context, now - s.since))
                 }
             }
             context.logEvent(if (noLight) EventType.MARK_NO_LIGHT else EventType.MARK_LIGHT, details = details)
@@ -92,15 +92,15 @@ class MonitorService : Service() {
             val result = tracker.update(cameraId, enabled, now)
             publishTorch()
             val notes = mutableListOf<String>()
-            if (result.initial) notes += "початковий стан"
+            if (result.initial) notes += getString(R.string.initial_state)
             if (enabled) {
                 strength(cameraId)?.let { notes += it }
                 logEvent(EventType.TORCH_ON, cameraId, notes.joinToString(" · "))
             } else {
                 val d = result.durationMs
                 if (d != null) {
-                    notes += "світив ${LogEvent.formatSeconds(d)}"
-                    if (d < LogEvent.SHORT_ON_MS) notes += "КОРОТКО"
+                    notes += getString(R.string.was_on_for, LogEvent.formatSeconds(this@MonitorService, d))
+                    if (d < LogEvent.SHORT_ON_MS) notes += getString(R.string.short_flag)
                 }
                 logEvent(EventType.TORCH_OFF, cameraId, notes.joinToString(" · "), d)
             }
@@ -110,14 +110,14 @@ class MonitorService : Service() {
         override fun onTorchModeUnavailable(cameraId: String) {
             tracker.unavailable(cameraId)
             publishTorch()
-            val notes = mutableListOf("камера зайнята або ліхтарик заблоковано системою")
-            DeviceState.foregroundApp(this@MonitorService)?.let { notes += "на передньому плані: $it" }
+            val notes = mutableListOf(getString(R.string.unavailable_reason))
+            DeviceState.foregroundApp(this@MonitorService)?.let { notes += getString(R.string.foreground_app, it) }
             logEvent(EventType.TORCH_UNAVAILABLE, cameraId, notes.joinToString(" · "))
             updateNotification()
         }
 
         override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) {
-            logEvent(EventType.TORCH_STRENGTH, cameraId, "рівень $newStrengthLevel")
+            logEvent(EventType.TORCH_STRENGTH, cameraId, getString(R.string.strength_level, newStrengthLevel))
         }
     }
 
@@ -130,8 +130,8 @@ class MonitorService : Service() {
 
         override fun onCameraUnavailable(cameraId: String) {
             val notes = mutableListOf(describeCamera(cameraId))
-            if (seenCameras.add(cameraId)) notes += "початковий стан"
-            DeviceState.foregroundApp(this@MonitorService)?.let { notes += "на передньому плані: $it" }
+            if (seenCameras.add(cameraId)) notes += getString(R.string.initial_state)
+            DeviceState.foregroundApp(this@MonitorService)?.let { notes += getString(R.string.foreground_app, it) }
             logEvent(EventType.CAMERA_BUSY, cameraId, notes.joinToString(" · "))
         }
     }
@@ -141,7 +141,7 @@ class MonitorService : Service() {
     private val powerSaveReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val on = getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
-            logEvent(EventType.POWER_SAVE, details = if (on) "увімкнено" else "вимкнено")
+            logEvent(EventType.POWER_SAVE, details = getString(if (on) R.string.state_on else R.string.state_off))
         }
     }
 
@@ -163,7 +163,7 @@ class MonitorService : Service() {
             }
             ACTION_MARK_NO_LIGHT, ACTION_MARK_LIGHT -> {
                 mark(this, intent.action == ACTION_MARK_NO_LIGHT)
-                Toast.makeText(this, "Позначку записано", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.mark_saved, Toast.LENGTH_SHORT).show()
             }
         }
         if (!registered) {
@@ -171,7 +171,7 @@ class MonitorService : Service() {
             // A null intent means the system restarted the service after killing it.
             logEvent(
                 EventType.SERVICE,
-                details = if (intent == null) "запущено знову після зупинки системою" else "запущено",
+                details = getString(if (intent == null) R.string.service_restarted else R.string.service_started),
             )
             logCameras()
             cameraManager.registerTorchCallback(torchCallback, handler)
@@ -194,7 +194,7 @@ class MonitorService : Service() {
             cameraManager.unregisterAvailabilityCallback(availabilityCallback)
             unregisterThermal()
             unregisterReceiver(powerSaveReceiver)
-            logEvent(EventType.SERVICE, details = "зупинено")
+            logEvent(EventType.SERVICE, details = getString(R.string.service_stopped))
         }
         _running.value = false
         _torch.value = emptyMap()
@@ -212,33 +212,33 @@ class MonitorService : Service() {
         return runCatching {
             val max = cameraManager.getCameraCharacteristics(cameraId)
                 .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
-            "яскравість ${cameraManager.getTorchStrengthLevel(cameraId)}/$max"
+            getString(R.string.brightness, cameraManager.getTorchStrengthLevel(cameraId), max)
         }.getOrNull()
     }
 
     private fun describeCamera(cameraId: String): String = runCatching {
         val c = cameraManager.getCameraCharacteristics(cameraId)
         val facing = when (c.get(CameraCharacteristics.LENS_FACING)) {
-            CameraCharacteristics.LENS_FACING_BACK -> "задня"
-            CameraCharacteristics.LENS_FACING_FRONT -> "передня"
-            CameraCharacteristics.LENS_FACING_EXTERNAL -> "зовнішня"
-            else -> "невідомо"
+            CameraCharacteristics.LENS_FACING_BACK -> R.string.facing_back
+            CameraCharacteristics.LENS_FACING_FRONT -> R.string.facing_front
+            CameraCharacteristics.LENS_FACING_EXTERNAL -> R.string.facing_external
+            else -> R.string.facing_unknown
         }
-        val flash = if (c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) "зі спалахом" else "без спалаху"
-        "$facing, $flash"
-    }.getOrDefault("характеристики недоступні")
+        val flash = if (c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true) R.string.with_flash else R.string.without_flash
+        getString(R.string.camera_desc, getString(facing), getString(flash))
+    }.getOrDefault(getString(R.string.camera_info_unavailable))
 
     private fun logCameras() {
         val ids = runCatching { cameraManager.cameraIdList.toList() }.getOrDefault(emptyList())
         val list = ids.joinToString("; ") { id -> "$id: ${describeCamera(id)}" }
-        logEvent(EventType.INFO, details = "камери: ${list.ifEmpty { "не знайдено" }}")
+        logEvent(EventType.INFO, details = getString(R.string.cameras_list, list.ifEmpty { getString(R.string.cameras_none) }))
     }
 
     private fun registerThermal() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         val pm = getSystemService(PowerManager::class.java) ?: return
         val listener = PowerManager.OnThermalStatusChangedListener { status ->
-            logEvent(EventType.THERMAL, details = DeviceState.thermalName(status))
+            logEvent(EventType.THERMAL, details = DeviceState.thermalName(this, status))
         }
         pm.addThermalStatusListener(ContextCompat.getMainExecutor(this), listener)
         thermalListener = listener
@@ -253,7 +253,7 @@ class MonitorService : Service() {
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
-        val channel = NotificationChannel(CHANNEL, "Стеження за ліхтариком", NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL, getString(R.string.channel_name), NotificationManager.IMPORTANCE_LOW)
         channel.setShowBadge(false)
         nm.createNotificationChannel(channel)
     }
@@ -278,18 +278,20 @@ class MonitorService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val state = tracker.cameras().let { ids ->
-            if (ids.isEmpty()) "ліхтарик: немає даних"
-            else ids.joinToString(", ") { id -> if (tracker.state(id) == true) "ліхтарик увімкнено" else "ліхтарик вимкнено" }
+            if (ids.isEmpty()) getString(R.string.notif_no_data)
+            else ids.joinToString(", ") { id ->
+                getString(if (tracker.state(id) == true) R.string.notif_torch_on else R.string.notif_torch_off)
+            }
         }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_torch)
-            .setContentTitle("Журнал ліхтарика пише")
-            .setContentText("Система каже: $state")
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text, state))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .addAction(action("Не світить", ACTION_MARK_NO_LIGHT, 1))
-            .addAction(action("Світить", ACTION_MARK_LIGHT, 2))
+            .addAction(action(getString(R.string.action_no_light), ACTION_MARK_NO_LIGHT, 1))
+            .addAction(action(getString(R.string.action_light), ACTION_MARK_LIGHT, 2))
             .build()
     }
 
