@@ -1,24 +1,33 @@
 name: Android build
 
-# Every pull request and every push to main builds a test APK.
-# A pull request keeps it as a workflow artifact; main replaces the "latest" pre-release.
+# Every pull request and every push to main builds a test APK and puts it on the
+# Releases page, not in workflow artifacts (they count toward the account's storage
+# quota, and release files don't):
+# - a pull request gets the pre-release "pr-N", replaced on each push and deleted when
+#   the pull request closes;
+# - main gets the pre-release "latest".
 on:
   push:
     branches: [main]
     paths-ignore: ["**.md"]
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths-ignore: ["**.md"]
   workflow_dispatch:
 
 jobs:
   build:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
-      contents: read
+      contents: write
     concurrency:
       group: build-${{ github.ref }}
       cancel-in-progress: true
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -34,35 +43,36 @@ jobs:
           ./gradlew testDebugUnitTest assembleDebug -PbuildNumber=${{ github.run_number }}
           cp app/build/outputs/apk/debug/app-debug.apk torch-logger.apk
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: torch-logger-apk
-          path: torch-logger.apk
-          retention-days: 14
+      - name: Put the APK on the Releases page
+        if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$PR" ]; then
+            tag="pr-$PR"
+            title="Тестова збірка PR #$PR (0.1.${{ github.run_number }}, ${HEAD_SHA::7})"
+            notes="Збірка з пул-реквесту #$PR. Зникне, коли PR закриють."
+            target="${{ github.event.pull_request.head.ref }}"
+          else
+            tag="latest"
+            title="Тестова збірка 0.1.${{ github.run_number }} (${HEAD_SHA::7})"
+            notes="Збірка з main."
+            target="$GITHUB_SHA"
+          fi
+          notes="$notes Завантажте torch-logger.apk на телефоні й установіть. Нова збірка ставиться поверх старої, журнал зберігається."
+          gh release delete "$tag" --cleanup-tag --yes || true
+          gh release create "$tag" torch-logger.apk --prerelease --target "$target" --title "$title" --notes "$notes"
 
-  publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: build
+  cleanup:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    concurrency:
-      group: publish-latest
-      cancel-in-progress: false
+    timeout-minutes: 5
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: torch-logger-apk
-
-      - name: Replace the "latest" pre-release
-        run: |
-          gh release delete latest --cleanup-tag --yes || true
-          gh release create latest torch-logger.apk \
-            --prerelease \
-            --target "$GITHUB_SHA" \
-            --title "Тестова збірка 0.1.${{ github.run_number }} (${GITHUB_SHA::7})" \
-            --notes "Збірка з main. Завантажте torch-logger.apk на телефоні й установіть. Нова збірка ставиться поверх старої, журнал зберігається."
+      - name: Delete the pull request's test build
+        run: gh release delete "pr-${{ github.event.pull_request.number }}" --cleanup-tag --yes || true
